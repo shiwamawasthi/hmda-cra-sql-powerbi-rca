@@ -1,0 +1,44 @@
+-- HMDA / CRA Compliance Dashboard - Core DAX Measures (_Measures Table)
+
+Total Applications = COUNTROWS(fact_loans)
+
+Originated Loans =
+CALCULATE(
+    [Total Applications],
+    fact_loans[action_taken] = "Originated"
+)
+
+Denied Loans =
+CALCULATE(
+    [Total Applications],
+    fact_loans[action_taken] = "Denied"
+)
+
+Total Defects =
+CALCULATE(
+    [Total Applications],
+    fact_loans[validation_status] = "FAIL"
+)
+
+Approval Rate % = DIVIDE([Originated Loans], [Total Applications], 0)
+
+Denial Rate % = DIVIDE([Denied Loans], [Total Applications], 0)
+
+Defect Rate % = DIVIDE([Total Defects], [Total Applications], 0)
+
+Avg Loan Amount = AVERAGE(fact_loans[loan_amount])
+
+E042 Tract Format Defects =
+CALCULATE(
+    [Total Applications],
+    fact_loans[edit_code] = "E042_TRACT_FORMAT"
+)
+
+LMI Denial Rate % =
+CALCULATE(
+    [Denial Rate %],
+    dim_census_tracts[income_level] IN {"Low", "Moderate"}
+)
+
+E042 Share of Defects % =
+DIVIDE([E042 Tract Format Defects], [Total Defects], 0)

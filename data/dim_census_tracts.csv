@@ -1,0 +1,6 @@
+tract_id,state_code,county_name,income_level,minority_population_pct,is_distressed
+48201223100,TX,Harris County,Low,78.5,1
+06037207301,CA,Los Angeles County,Moderate,64.2,0
+17031839100,IL,Cook County,Middle,42.1,0
+36061014200,NY,New York County,Upper,28.4,0
+53033005302,WA,King County,Middle,35.8,0
