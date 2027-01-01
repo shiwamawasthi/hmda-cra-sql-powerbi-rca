@@ -69,3 +69,54 @@ WITH RECURSIVE dates AS (
 )
 SELECT DATE_FORMAT(dt, '%Y%m%d'), dt, YEAR(dt), QUARTER(dt), MONTH(dt), MONTHNAME(dt)
 FROM dates;
+
+-- View 1: Executive Lending Summary
+CREATE OR REPLACE VIEW vw_lending_summary AS
+SELECT
+    c.year_num, c.quarter_num, c.month_name,
+    t.state_code, t.income_level AS tract_income_level,
+    l.loan_type,
+    COUNT(*) AS total_applications,
+    SUM(CASE WHEN l.action_taken = 'Originated' THEN 1 ELSE 0 END) AS originated_loans,
+    SUM(CASE WHEN l.action_taken = 'Denied' THEN 1 ELSE 0 END) AS denied_loans,
+    ROUND(AVG(l.loan_amount), 2) AS avg_loan_amount
+FROM fact_loans l
+JOIN dim_calendar c ON l.date_key = c.date_key
+JOIN dim_census_tracts t ON l.tract_id = t.tract_id
+GROUP BY c.year_num, c.quarter_num, c.month_name, t.state_code, t.income_level, l.loan_type;
+
+-- View 2: Denial Rates & Fair Lending Disparity
+CREATE OR REPLACE VIEW vw_denial_rates_by_tract AS
+SELECT
+    t.tract_id, t.county_name, t.income_level, t.minority_population_pct,
+    a.race,
+    COUNT(*) AS total_apps,
+    SUM(CASE WHEN l.action_taken = 'Denied' THEN 1 ELSE 0 END) AS denied_apps,
+    COALESCE(NULLIF(l.denial_reason, ''), 'Not Applicable / Missing') AS clean_denial_reason
+FROM fact_loans l
+JOIN dim_census_tracts t ON l.tract_id = t.tract_id
+JOIN dim_applicants a ON l.applicant_id = a.applicant_id
+GROUP BY t.tract_id, t.county_name, t.income_level, t.minority_population_pct, a.race, clean_denial_reason;
+
+-- View 3: RCA Defect Clusters (Mirrors the Power Query logic in SQL)
+CREATE OR REPLACE VIEW vw_defect_clusters AS
+SELECT
+    edit_code,
+    source_module,
+    CASE
+        WHEN raw_census_tract IS NULL OR raw_census_tract IN ('', 'NA') THEN 'Missing_or_NA'
+        WHEN raw_census_tract = '00000000000' THEN 'All_Zeros_Sentinel'
+        WHEN CHAR_LENGTH(raw_census_tract) <> 11 THEN CONCAT('Invalid_Length_', CHAR_LENGTH(raw_census_tract))
+        WHEN raw_census_tract NOT REGEXP '^[0-9]{11}$' THEN 'Non_Numeric_Chars'
+        ELSE 'Valid_11_Digit_FIPS'
+    END AS tract_pattern_flag,
+    CASE
+        WHEN edit_code = 'E042_TRACT_FORMAT' AND source_module = 'Legacy_Batch_v2' THEN 'Legacy_Extractor_ZeroStrip_or_Truncation'
+        WHEN edit_code = 'E042_TRACT_FORMAT' AND source_module = 'API_Gateway' THEN 'API_Input_Sanitization_Gap'
+        WHEN edit_code = 'V19_JUMBO_CRA_FLAG' THEN 'CRA_Threshold_Mapping_Mismatch'
+        ELSE 'Unclassified_Defect'
+    END AS suspected_root_cause,
+    COUNT(*) AS defect_count
+FROM fact_loans
+WHERE validation_status = 'FAIL'
+GROUP BY edit_code, source_module, tract_pattern_flag, suspected_root_cause;
