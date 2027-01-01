@@ -84,17 +84,6 @@ hmda-cra-sql-powerbi-rca/
 
 ---
 
-## Interview Talking Points (BA / PO / Analytics)
-
-1. **Why keep SQL `vw_*` views disconnected in Power BI?**
-   * *Answer:* Pre-aggregated SQL views summarizing `fact_loans` create ambiguous filter paths and risk double-counting if wired to shared dimension tables. Keeping them standalone preserves a clean `1:*` star schema while allowing instant SQL-vs-DAX reconciliation.
-2. **How did you fix the circular dependency when custom-sorting `income_level`?**
-   * *Answer:* Creating `income_level_sort` as a DAX calculated column reading `income_level` and then setting `income_level` to sort by it creates a circular dependency. Moving the conditional column to Power Query (M) materializes it before the semantic model evaluates sort orders.
-3. **What actionable recommendation does this dashboard support?**
-   * *Answer:* Rather than fixing 1,455 defects one by one, fixing upstream input validation / geocoding standardization for **`E042_TRACT_FORMAT`** addresses **88.1% (1,282)** of all compliance failures in one remediation release.
-
----
-
 ## Author
 
 **Shiwam Awasthi** — Senior Business Analyst / Technical Product Owner (Regulatory Compliance, Enterprise Data Platforms & Analytics)
